@@ -1,0 +1,368 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FIELD_WORKER
+}
+
+enum AccessLevel {
+  FULL
+  READ_ONLY
+}
+
+enum ServiceStatus {
+  DRAFT
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  PENDING
+  CANCELLED
+  PACKED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+}
+
+model User {
+  id               String          @id @map("_id")
+  name             String
+  email            String
+  password         String? // Optional - better-auth stores passwords in Account table
+  emailVerified    Boolean
+  phoneNumber      String?         @unique
+  image            String?
+  createdAt        DateTime
+  updatedAt        DateTime
+  sessions         Session[]
+  accounts         Account[]
+  createdServices  ServiceRecord[] @relation("CreatedServices")
+  assignedServices ServiceRecord[] @relation("AssignedServices")
+  verifiedServices ServiceRecord[] @relation("VerifiedServices")
+  editedServices   ServiceRecord[] @relation("EditedServices")
+  role             Role            @default(FIELD_WORKER)
+  accessLevel      AccessLevel?
+  pvrAccess        PVR             @default(BOTH)
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Site {
+  id             String          @id @map("_id")
+  siteName       String
+  address        String
+  contactDetails String
+  siteCode       String?
+  email          String?
+  projector      Projector[]
+  serviceRecords ServiceRecord[]
+
+  @@map("site")
+}
+
+model Projector {
+  id             String          @id @map("_id")
+  serialNo       String          @unique
+  modelNo        String
+  noOfservices   Int?
+  status         ServiceStatus   @default(DRAFT)
+  address        String?
+  state          String?
+  region         String?
+  pvr            PVR?
+  siteId         String
+  site           Site            @relation(fields: [siteId], references: [id])
+  serviceRecords ServiceRecord[]
+  moveHistory    ProjectorMoveHistory[]
+  lastServiceAt  DateTime?
+
+  @@index([lastServiceAt])
+  @@map("projector")
+}
+
+model ProjectorMoveHistory {
+  id            String    @id @default(cuid()) @map("_id")
+  projectorId   String
+  projector     Projector @relation(fields: [projectorId], references: [id], onDelete: Cascade)
+  fromSiteId    String
+  fromSiteName  String
+  fromAddress   String
+  toSiteId      String
+  toSiteName    String
+  toAddress     String
+  movedAt       DateTime  @default(now())
+  
+  @@index([projectorId])
+  @@map("projector_move_history")
+}
+
+enum PVR {
+  PVR
+  NonPVR
+  BOTH
+}
+
+model Session {
+  id        String   @id @map("_id")
+  expiresAt DateTime
+  token     String
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @map("_id")
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id @map("_id")
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verification")
+}
+
+model ServiceRecord {
+  id                            String    @id @map("_id")
+  createdAt                     DateTime  @default(now())
+  userId                        String
+  user                          User      @relation("CreatedServices", fields: [userId], references: [id], onDelete: Cascade)
+  assignedToId                  String?
+  assignedTo                    User?     @relation("AssignedServices", fields: [assignedToId], references: [id], onDelete: SetNull)
+  projectorId                   String
+  projector                     Projector @relation(fields: [projectorId], references: [id], onDelete: Cascade)
+  siteId                        String
+  site                          Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  serviceNumber                 String
+  date                          DateTime?
+  cinemaName                    String?
+  address                       String?
+  contactDetails                String?
+  location                      String?
+  screenNumber                  String?
+  projectorRunningHours         Int?
+  reflector                     String?
+  uvFilter                      String?
+  integratorRod                 String?
+  coldMirror                    String?
+  foldMirror                    String?
+  touchPanel                    String?
+  evbBoard                      String?
+  ImcbBoard                     String?
+  pibBoard                      String?
+  IcpBoard                      String?
+  imbSBoard                     String?
+  serialNumberVerified          String?
+  AirIntakeLadRad               String?
+  coolantLevelColor             String?
+  lightEngineWhite              String?
+  lightEngineRed                String?
+  lightEngineGreen              String?
+  lightEngineBlue               String?
+  lightEngineBlack              String?
+  acBlowerVane                  String?
+  extractorVane                 String?
+  exhaustCfm                    String?
+  lightEngineFans               String?
+  cardCageFans                  String?
+  radiatorFanPump               String?
+  pumpConnectorHose             String?
+  securityLampHouseLock         String?
+  lampLocMechanism              String?
+  reflectorNote                 String?
+  uvFilterNote                  String?
+  integratorRodNote             String?
+  coldMirrorNote                String?
+  foldMirrorNote                String?
+  touchPanelNote                String?
+  exhaustCfmNote                String?
+  securityLampHouseLockNote     String?
+  serialNumberVerifiedNote      String?
+  AirIntakeLadRadNote           String?
+  coolantLevelColorNote         String?
+  lightEngineWhiteNote          String?
+  lightEngineRedNote            String?
+  lightEngineGreenNote          String?
+  lightEngineBlueNote           String?
+  lightEngineBlackNote          String?
+  evbBoardNote                  String?
+  ImcbBoardNote                 String?
+  pibBoardNote                  String?
+  IcpBoardNote                  String?
+  imbSBoardNote                 String?
+  acBlowerVaneNote              String?
+  extractorVaneNote             String?
+  lightEngineFansNote           String?
+  cardCageFansNote              String?
+  radiatorFanPumpNote           String?
+  pumpConnectorHoseNote         String?
+  lampLocMechanismNote          String?
+  projectorPlacementEnvironment String?
+  softwareVersion               String?
+  screenHeight                  Float?
+  screenWidth                   Float?
+  flatHeight                    Float?
+  flatWidth                     Float?
+  screenGain                    Float?
+  screenMake                    String?
+  throwDistance                 Float?
+  lampMakeModel                 String?
+  lampTotalRunningHours         Int?
+  lampCurrentRunningHours       Int?
+  pvVsN                         String?
+  pvVsE                         String?
+  nvVsE                         String?
+  flLeft                        Float?
+  flRight                       Float?
+  contentPlayerModel            String?
+  acStatus                      String?
+  leStatus                      String?
+  leStatusNote                  String?
+  white2Kx                      Float?
+  white2Ky                      Float?
+  white2Kfl                     Float?
+  white4Kx                      Float?
+  white4Ky                      Float?
+  white4Kfl                     Float?
+  red2Kx                        Float?
+  red2Ky                        Float?
+  red2Kfl                       Float?
+  red4Kx                        Float?
+  red4Ky                        Float?
+  red4Kfl                       Float?
+  green2Kx                      Float?
+  green2Ky                      Float?
+  green2Kfl                     Float?
+  green4Kx                      Float?
+  green4Ky                      Float?
+  green4Kfl                     Float?
+  blue2Kx                       Float?
+  blue2Ky                       Float?
+  blue2Kfl                      Float?
+  blue4Kx                       Float?
+  blue4Ky                       Float?
+  blue4Kfl                      Float?
+  focusBoresight                String?
+  focusBoresightNote            String?
+  integratorPosition            String?
+  integratorPositionNote        String?
+  spotsOnScreen                 String?
+  spotsOnScreenNote             String?
+  screenCropping                String?
+  screenCroppingNote            String?
+  convergence                   String?
+  convergenceNote               String?
+  channelsChecked               String?
+  channelsCheckedNote           String?
+  pixelDefects                  String?
+  pixelDefectsNote              String?
+  imageVibration                String?
+  imageVibrationNote            String?
+  liteloc                       String?
+  litelocNote                   String?
+  hcho                          Float?
+  tvoc                          Float?
+  pm1                           Float?
+  pm2_5                         Float?
+  pm10                          Float?
+  temperature                   Float?
+  humidity                      Float?
+  airPollutionLevel             String?
+  remarks                       String?
+  lightEngineSerialNumber       String?
+  startTime                     DateTime?
+  endTime                       DateTime?
+  signatures                    Json?
+  reportGenerated               Boolean   @default(false)
+  reportUrl                     String?
+  recommendedParts              Json?
+  images                        String[]  @default([])
+  afterImages                   String[]  @default([])
+  brokenImages                  String[]  @default([])
+  BW_Step_10_2Kx                String?
+  BW_Step_10_2Ky                String?
+  BW_Step_10_2Kfl               String?
+  BW_Step_10_4Kx                String?
+  BW_Step_10_4Ky                String?
+  BW_Step_10_4Kfl               String?
+  photosDriveLink               String?
+  replacementRequired           Boolean?  @default(false)
+  logs                          String?
+  verificationStatus            VerificationStatus @default(PENDING)
+  verifiedAt                    DateTime?
+  verifiedById                  String?
+  verifiedBy                    User?              @relation("VerifiedServices", fields: [verifiedById], references: [id], onDelete: SetNull)
+  lastEditedAt                  DateTime?
+  lastEditedById                String?
+  lastEditedBy                  User?              @relation("EditedServices", fields: [lastEditedById], references: [id], onDelete: SetNull)
+  editCount                     Int                @default(0)
+
+  @@unique([projectorId, serviceNumber])
+  @@index([projectorId, serviceNumber])
+  @@index([projectorId, date])
+  @@index([projectorId])
+  @@index([userId, date])
+  @@index([siteId, date])
+  @@index([date])
+  @@index([assignedToId])
+  @@index([verificationStatus])
+  @@index([verifiedById])
+  @@index([lastEditedById])
+  @@map("service_record")
+}
+
+model FormConfiguration {
+  id        String   @id @default(cuid()) @map("_id")
+  config    Json
+  version   Int      @default(1)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("form_configuration")
+}
+
+model DataFile {
+  id        String   @id @default(cuid()) @map("_id")
+  type      String   @unique // "software", "content-player", "lamp-models", "projector"
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("data_file")
+}
